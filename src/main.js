@@ -1,5 +1,5 @@
 import './styles/main.css';
-import { APP_NAME } from './config.js';
+import { APP_NAME, APP_CREATOR } from './config.js';
 import { fetchSurahList, fetchSurah } from './lib/data.js';
 import { runSearch, parseVerseRef } from './lib/search.js';
 import { getDailyAyahRef } from './lib/daily-ayah.js';
@@ -19,6 +19,8 @@ const appEl = document.getElementById('app');
 const themeBtn = document.getElementById('theme-toggle');
 const brandLink = document.querySelector('.brand');
 if (brandLink) brandLink.textContent = APP_NAME;
+const creatorEl = document.getElementById('app-creator');
+if (creatorEl) creatorEl.textContent = APP_CREATOR;
 
 let currentObserver = null;
 let unsubscribeAudio = null;
@@ -746,7 +748,7 @@ function renderAbout() {
   appEl.replaceChildren(
     el('h1', { text: `About ${APP_NAME}` }),
     el('p', {
-      text: `${APP_NAME} is a fast, private Qur’an reader with no ads, no accounts, and no tracking. Your reading position, bookmarks, and speech recognition stay on your device.`,
+      text: `${APP_NAME} was created by ${APP_CREATOR}. It is a fast, private Qur’an reader with no ads, no accounts, and no tracking. Your reading position, bookmarks, and speech recognition stay on your device.`,
     }),
     el('h2', { text: 'Offline Reading' }),
     el('p', {
