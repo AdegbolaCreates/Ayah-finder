@@ -235,7 +235,38 @@ p {
 .home-actions {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
+}
+
+.opening-verse {
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  background: var(--bg-subtle);
+  border-radius: 3px;
+  text-align: center;
+}
+
+.opening-verse .ayah-arabic {
+  text-align: center;
+  font-size: calc(clamp(1.45rem, 4vw, 1.95rem) * var(--scale));
+  line-height: 2.05;
+  margin-bottom: 0.6rem;
+}
+
+.opening-verse .ayah-english {
+  font-size: calc(1rem * var(--scale));
+  margin-bottom: 0.75rem;
+}
+
+.opening-verse-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
 }
 
 .recite-panel {

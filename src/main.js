@@ -1,5 +1,10 @@
 import './styles/main.css';
-import { APP_NAME, APP_CREATOR } from './config.js';
+import {
+  APP_NAME,
+  APP_CREATOR,
+  OPENING_VOICE_URL,
+  OPENING_FALLBACK_AUDIO,
+} from './config.js';
 import { fetchSurahList, fetchSurah } from './lib/data.js';
 import { runSearch, parseVerseRef } from './lib/search.js';
 import { getDailyAyahRef } from './lib/daily-ayah.js';
@@ -24,6 +29,7 @@ if (creatorEl) creatorEl.textContent = APP_CREATOR;
 
 let currentObserver = null;
 let unsubscribeAudio = null;
+let openingAudio = null;
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
@@ -86,6 +92,10 @@ function cleanupReader() {
   if (unsubscribeAudio) {
     unsubscribeAudio();
     unsubscribeAudio = null;
+  }
+  if (openingAudio) {
+    openingAudio.pause();
+    openingAudio = null;
   }
 }
 
@@ -200,8 +210,16 @@ async function renderHome() {
     el('figcaption', { text: 'Carved wooden Qur’an stand (Metropolitan Museum of Art, CC0)' }),
   ]);
 
+  const openingSection = el('section', {
+    class: 'opening-verse',
+    'aria-label': 'Opening verse from Surah Al-Qamar',
+  }, [
+    el('p', { class: 'muted', text: 'Al-Qamar (54:17)' }),
+  ]);
+
   const container = el('div', { class: 'home-actions' }, [
-    el('h1', { text: APP_NAME }),
+    el('h1', { class: 'sr-only', text: APP_NAME }),
+    openingSection,
     el('section', { class: 'recite-panel', 'aria-label': 'Recitation search' }, [
       reciteBtn,
       reciteArea,
@@ -214,6 +232,88 @@ async function renderHome() {
   ]);
 
   appEl.replaceChildren(container);
+
+  // Load Surah Al-Qamar 54:17 directly from app Qur'an data (never retyped)
+  fetchSurah(54)
+    .then((s54) => {
+      const v17 = s54.verses[16];
+      if (!v17) return;
+      const [, ar, en] = v17;
+
+      const listenBtn = el('button', {
+        type: 'button',
+        class: 'btn-small',
+        text: 'Listen',
+        'aria-pressed': 'false',
+        'aria-label': 'Listen to Al-Qamar 54:17',
+      });
+
+      let usedFallback = false;
+      listenBtn.addEventListener('click', () => {
+        if (!openingAudio) {
+          openingAudio = new Audio(OPENING_VOICE_URL);
+          openingAudio.addEventListener('error', () => {
+            if (!usedFallback) {
+              usedFallback = true;
+              openingAudio.src = OPENING_FALLBACK_AUDIO;
+              openingAudio.play().catch(() => {
+                listenBtn.textContent = 'Listen';
+                listenBtn.setAttribute('aria-pressed', 'false');
+              });
+            }
+          });
+          openingAudio.addEventListener('ended', () => {
+            listenBtn.textContent = 'Listen';
+            listenBtn.setAttribute('aria-pressed', 'false');
+          });
+        }
+
+        if (!openingAudio.paused) {
+          openingAudio.pause();
+          listenBtn.textContent = 'Listen';
+          listenBtn.setAttribute('aria-pressed', 'false');
+        } else {
+          listenBtn.textContent = 'Pause';
+          listenBtn.setAttribute('aria-pressed', 'true');
+          openingAudio.play().catch(() => {
+            listenBtn.textContent = 'Listen';
+            listenBtn.setAttribute('aria-pressed', 'false');
+          });
+        }
+      });
+
+      const slideBtn = el('button', {
+        type: 'button',
+        class: 'btn-small',
+        text: 'Slide',
+        'aria-label': 'Share slide for Al-Qamar 54:17',
+      });
+      slideBtn.addEventListener('click', () =>
+        openSlide({
+          surahName: s54.tname,
+          surahNum: 54,
+          ayahNum: 17,
+          arabic: ar,
+          english: en,
+        })
+      );
+
+      openingSection.replaceChildren(
+        el('p', { class: 'ayah-arabic', lang: 'ar', dir: 'rtl', text: ar }),
+        el('p', { class: 'ayah-english', lang: 'en', text: en }),
+        el('div', { class: 'opening-verse-footer' }, [
+          el('a', {
+            class: 'ayah-ref',
+            href: '#/54/17',
+            text: `${s54.tname} (54:17)`,
+          }),
+          el('div', { class: 'ayah-actions' }, [listenBtn, slideBtn]),
+        ])
+      );
+    })
+    .catch(() => {
+      openingSection.hidden = true;
+    });
 
   // Lazy-load today's daily ayah without blocking first paint
   const dailyRef = getDailyAyahRef();
