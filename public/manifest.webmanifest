@@ -1,0 +1,17 @@
+{
+  "name": "Ayah Finder",
+  "short_name": "Ayah Finder",
+  "description": "Fast Qur'an reader, search, and recitation finder.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f3",
+  "theme_color": "#1b5e3f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
