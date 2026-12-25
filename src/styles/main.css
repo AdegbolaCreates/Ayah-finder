@@ -269,6 +269,26 @@ p {
   border-top: 1px solid var(--border);
 }
 
+.opening-carousel-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.opening-slide-counter {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.5rem;
+  text-align: center;
+}
+
+.opening-reciter {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin: -0.35rem 0 0.65rem;
+}
+
 .recite-panel {
   padding: 1.25rem;
   border: 1px solid var(--border);

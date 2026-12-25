@@ -2,8 +2,7 @@ import './styles/main.css';
 import {
   APP_NAME,
   APP_CREATOR,
-  OPENING_VOICE_URL,
-  OPENING_FALLBACK_AUDIO,
+  OPENING_SLIDES,
 } from './config.js';
 import { fetchSurahList, fetchSurah } from './lib/data.js';
 import { runSearch, parseVerseRef } from './lib/search.js';
@@ -30,6 +29,7 @@ if (creatorEl) creatorEl.textContent = APP_CREATOR;
 let currentObserver = null;
 let unsubscribeAudio = null;
 let openingAudio = null;
+let openingTimer = null;
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
@@ -96,6 +96,10 @@ function cleanupReader() {
   if (openingAudio) {
     openingAudio.pause();
     openingAudio = null;
+  }
+  if (openingTimer) {
+    clearInterval(openingTimer);
+    openingTimer = null;
   }
 }
 
@@ -212,7 +216,8 @@ async function renderHome() {
 
   const openingSection = el('section', {
     class: 'opening-verse',
-    'aria-label': 'Opening verse from Surah Al-Qamar',
+    'aria-label': 'Opening verses',
+    'aria-roledescription': 'carousel',
   }, [
     el('p', { class: 'muted', text: 'Al-Qamar (54:17)' }),
   ]);
@@ -233,87 +238,150 @@ async function renderHome() {
 
   appEl.replaceChildren(container);
 
-  // Load Surah Al-Qamar 54:17 directly from app Qur'an data (never retyped)
-  fetchSurah(54)
-    .then((s54) => {
-      const v17 = s54.verses[16];
-      if (!v17) return;
-      const [, ar, en] = v17;
+  // Rotating opening verse carousel (all verses loaded directly from app Qur'an data)
+  let slideIdx = 0;
+  let pausedByUser = false;
 
-      const listenBtn = el('button', {
-        type: 'button',
-        class: 'btn-small',
-        text: 'Listen',
-        'aria-pressed': 'false',
-        'aria-label': 'Listen to Al-Qamar 54:17',
-      });
+  async function renderOpeningSlide(idx) {
+    const item = OPENING_SLIDES[idx];
+    if (openingAudio) {
+      openingAudio.pause();
+      openingAudio = null;
+    }
 
-      let usedFallback = false;
-      listenBtn.addEventListener('click', () => {
-        if (!openingAudio) {
-          openingAudio = new Audio(OPENING_VOICE_URL);
-          openingAudio.addEventListener('error', () => {
-            if (!usedFallback) {
-              usedFallback = true;
-              openingAudio.src = OPENING_FALLBACK_AUDIO;
-              openingAudio.play().catch(() => {
-                listenBtn.textContent = 'Listen';
-                listenBtn.setAttribute('aria-pressed', 'false');
-              });
-            }
-          });
-          openingAudio.addEventListener('ended', () => {
-            listenBtn.textContent = 'Listen';
-            listenBtn.setAttribute('aria-pressed', 'false');
-          });
-        }
+    const surah = await fetchSurah(item.surah);
+    const verse = surah.verses[item.ayah - 1];
+    if (!verse) return;
+    const [, ar, en] = verse;
 
-        if (!openingAudio.paused) {
-          openingAudio.pause();
+    const listenBtn = el('button', {
+      type: 'button',
+      class: 'btn-small',
+      text: 'Listen',
+      'aria-pressed': 'false',
+      'aria-label': `Listen to ${surah.tname} ${item.surah}:${item.ayah}`,
+    });
+
+    let usedFallback = false;
+    listenBtn.addEventListener('click', () => {
+      if (!openingAudio) {
+        openingAudio = new Audio(item.audioUrl);
+        openingAudio.addEventListener('error', () => {
+          if (!usedFallback && item.fallbackAudioUrl) {
+            usedFallback = true;
+            openingAudio.src = item.fallbackAudioUrl;
+            openingAudio.play().catch(() => {
+              listenBtn.textContent = 'Listen';
+              listenBtn.setAttribute('aria-pressed', 'false');
+            });
+          }
+        });
+        openingAudio.addEventListener('ended', () => {
           listenBtn.textContent = 'Listen';
           listenBtn.setAttribute('aria-pressed', 'false');
-        } else {
-          listenBtn.textContent = 'Pause';
-          listenBtn.setAttribute('aria-pressed', 'true');
-          openingAudio.play().catch(() => {
-            listenBtn.textContent = 'Listen';
-            listenBtn.setAttribute('aria-pressed', 'false');
-          });
-        }
-      });
+        });
+      }
 
-      const slideBtn = el('button', {
-        type: 'button',
-        class: 'btn-small',
-        text: 'Slide',
-        'aria-label': 'Share slide for Al-Qamar 54:17',
-      });
-      slideBtn.addEventListener('click', () =>
-        openSlide({
-          surahName: s54.tname,
-          surahNum: 54,
-          ayahNum: 17,
-          arabic: ar,
-          english: en,
-        })
-      );
-
-      openingSection.replaceChildren(
-        el('p', { class: 'ayah-arabic', lang: 'ar', dir: 'rtl', text: ar }),
-        el('p', { class: 'ayah-english', lang: 'en', text: en }),
-        el('div', { class: 'opening-verse-footer' }, [
-          el('a', {
-            class: 'ayah-ref',
-            href: '#/54/17',
-            text: `${s54.tname} (54:17)`,
-          }),
-          el('div', { class: 'ayah-actions' }, [listenBtn, slideBtn]),
-        ])
-      );
-    })
-    .catch(() => {
-      openingSection.hidden = true;
+      if (!openingAudio.paused) {
+        openingAudio.pause();
+        listenBtn.textContent = 'Listen';
+        listenBtn.setAttribute('aria-pressed', 'false');
+      } else {
+        listenBtn.textContent = 'Pause';
+        listenBtn.setAttribute('aria-pressed', 'true');
+        openingAudio.play().catch(() => {
+          listenBtn.textContent = 'Listen';
+          listenBtn.setAttribute('aria-pressed', 'false');
+        });
+      }
     });
+
+    const slideBtn = el('button', {
+      type: 'button',
+      class: 'btn-small',
+      text: 'Slide',
+      'aria-label': `Share slide for ${surah.tname} ${item.surah}:${item.ayah}`,
+    });
+    slideBtn.addEventListener('click', () =>
+      openSlide({
+        surahName: surah.tname,
+        surahNum: item.surah,
+        ayahNum: item.ayah,
+        arabic: ar,
+        english: en,
+      })
+    );
+
+    const prevBtn = el('button', {
+      type: 'button',
+      class: 'btn-small',
+      text: 'Prev',
+      'aria-label': 'Previous opening verse',
+    });
+    const nextBtn = el('button', {
+      type: 'button',
+      class: 'btn-small',
+      text: 'Next',
+      'aria-label': 'Next opening verse',
+    });
+
+    prevBtn.addEventListener('click', () => {
+      pausedByUser = true;
+      slideIdx = (slideIdx - 1 + OPENING_SLIDES.length) % OPENING_SLIDES.length;
+      renderOpeningSlide(slideIdx);
+    });
+    nextBtn.addEventListener('click', () => {
+      pausedByUser = true;
+      slideIdx = (slideIdx + 1) % OPENING_SLIDES.length;
+      renderOpeningSlide(slideIdx);
+    });
+
+    const nodes = [
+      el('p', { class: 'ayah-arabic', lang: 'ar', dir: 'rtl', text: ar }),
+      el('p', { class: 'ayah-english', lang: 'en', text: en }),
+    ];
+    if (item.reciterNote) {
+      nodes.push(el('p', { class: 'opening-reciter', text: item.reciterNote }));
+    }
+    nodes.push(
+      el('div', { class: 'opening-verse-footer' }, [
+        el('a', {
+          class: 'ayah-ref',
+          href: `#/${item.surah}/${item.ayah}`,
+          text: `${surah.tname} (${item.surah}:${item.ayah})`,
+        }),
+        el('div', { class: 'opening-carousel-nav' }, [
+          prevBtn,
+          el('span', {
+            class: 'opening-slide-counter',
+            text: `${idx + 1} / ${OPENING_SLIDES.length}`,
+          }),
+          nextBtn,
+        ]),
+        el('div', { class: 'ayah-actions' }, [listenBtn, slideBtn]),
+      ])
+    );
+
+    openingSection.replaceChildren(...nodes);
+  }
+
+  renderOpeningSlide(0).catch(() => {
+    openingSection.hidden = true;
+  });
+
+  openingSection.addEventListener('mouseenter', () => { pausedByUser = true; });
+  openingSection.addEventListener('mouseleave', () => { pausedByUser = false; });
+
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!reducedMotion) {
+    openingTimer = setInterval(() => {
+      const isPlaying = openingAudio && !openingAudio.paused;
+      if (!pausedByUser && !isPlaying && document.visibilityState === 'visible') {
+        slideIdx = (slideIdx + 1) % OPENING_SLIDES.length;
+        renderOpeningSlide(slideIdx).catch(() => {});
+      }
+    }, 8000);
+  }
 
   // Lazy-load today's daily ayah without blocking first paint
   const dailyRef = getDailyAyahRef();
